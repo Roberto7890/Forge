@@ -1,6 +1,6 @@
 /* Forge service worker: works offline and shows the daily reminder. */
-const CACHE='forge-v2.0.0'; // change this when you update files so phones fetch the new version
-const SHELL=['./','index.html','app.js','content.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
+const CACHE='forge-v3.0.0'; // change this when you update files so phones fetch the new version
+const SHELL=['./','index.html','app.js','content.js','units/01-materials.js','units/02-shapes.js','units/03-drawings.js','units/04-cutting.js','units/05-welding.js','units/06-finishing.js','units/07-quality.js','units/08-estimating.js','units/09-contracts.js','units/10-projects.js','units/11-finance.js','units/12-leading.js','units/13-safety.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
