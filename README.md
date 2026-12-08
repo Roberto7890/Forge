@@ -58,7 +58,7 @@ To change the time, edit the `cron` line in `.github/workflows/reminder.yml`. Th
 ---
 
 ## Changing the course
-All questions are in `content.js`. To fix one, open the file on GitHub, click the ✏️ pencil, edit and commit. Phones pick up the change the next time Forge is opened online.
+Each unit is its own file in the `units` folder (for example `units/05-welding.js`); the order they appear in the app is the order of the `<script>` lines in `index.html`. To fix a question, open its unit file on GitHub, click the ✏️ pencil, edit and commit. Phones pick up the change the next time Forge is opened online.
 
 - In the app, **Profile → Expert review → Copy course** copies every question and answer as text, so you can send it to a reviewer.
 - **Copy flags** copies only the questions you flagged during lessons.
