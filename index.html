@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Forge</title>
+<meta name="claude:search" content="Forge is an installable phone learning game that teaches the metal fabrication trade and how to run a fabrication company, from shop safety, steel, welding and drawings to estimating, contracts, finance and leadership. Players follow a winding lesson path, answer multiple-choice, true-or-false, matching and fill-in questions, keep a daily streak with streak freezes, review missed questions on a spaced schedule, take monthly checkpoint tests and add their own photo flashcards. Styled like a gamified language-learning app.">
+<meta name="theme-color" content="#f2661b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Forge">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, encouraging, bite-sized — a game, not a textbook.
+   IDEA: a phone app for a fab shop; lessons are a winding path of rivets.
+   PICTURE: the working app itself, in a phone housing on desktop, full screen on a phone.
+   COLOUR and TYPE: molten orange buttons, steel-blue units, safety-yellow rewards; Nunito heavy.
+   LAYOUT: modest title, phone below; fills the screen under 600px and when installed. */
+:root{color-scheme:light dark;--bg:light-dark(#e9e6e1,#17191c);--ink:light-dark(#2b2f33,#eef0f2);--app:light-dark(#fff,#1f2327);--line:light-dark(#e5e5e5,#363b41);--sh:light-dark(#cfcfcf,#2a2e33);--mut:light-dark(#7a8086,#9aa1a8);--or:#f2661b;--or2:#c24c0c;--bl:#2f74c0;--bl2:#1f5590;--ye:#ffc21a;--ye2:#d99a00;--ok:#3aa53a;--ok2:#2a7d2a;--okbg:light-dark(#dff3d6,#1f3a1c);--bad:#e0383e;--bad2:#a5262b;--badbg:light-dark(#ffe0e0,#3d1c1e);--tint:light-dark(#fff1e8,#3a2617)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
+.btn{display:block;width:100%;min-height:50px;border-radius:14px;background:var(--or);color:#fff;font-weight:900;text-transform:uppercase;letter-spacing:.04em;box-shadow:0 4px 0 var(--or2);transition:transform .05s}
+.btn:active{transform:translateY(4px);box-shadow:none}.btn[disabled]{background:var(--line);color:var(--mut);box-shadow:0 4px 0 var(--sh);cursor:default}
+.btn.blue{background:var(--bl);box-shadow:0 4px 0 var(--bl2)}.btn.ghost{background:var(--app);color:var(--bl);border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:900px;margin:0 auto;padding:22px 16px 6px;text-align:center}
+.top h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.05;font-weight:900}
+.top p{margin:6px 0 0;color:var(--mut);font-size:15px}
+.phone{position:relative;width:390px;max-width:100%;height:800px;margin:16px auto 32px;background:var(--app);border-radius:44px;border:12px solid #22262b;box-shadow:0 30px 60px -20px #0006;overflow:hidden;display:flex;flex-direction:column}
+@media(max-width:600px){.top{display:none}.phone{width:100%;height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none}}
+@media(display-mode:standalone){.top{display:none}.phone{width:100%;max-width:none;height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}}
+.hud{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 10px;border-bottom:2px solid var(--line)}
+.hud span{display:flex;align-items:center;gap:5px;font-weight:900}.hud svg{width:24px;height:24px}
+#scr{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.nav{display:flex;border-top:2px solid var(--line)}.nav button{flex:1;display:grid;place-items:center;height:60px;border-radius:12px;margin:4px;position:relative}
+.nav button svg{width:28px;height:28px}.nav button.on{background:var(--tint);outline:2px solid var(--or)}
+.badge{position:absolute;top:6px;right:calc(50% - 26px);background:var(--bad);color:#fff;font-size:12px;border-radius:10px;padding:0 6px;line-height:18px}
+.toast{position:absolute;left:10px;right:10px;top:-140px;background:light-dark(#fff,#2a2f35);border-radius:18px;box-shadow:0 10px 30px #0004;padding:12px 14px;display:flex;gap:10px;align-items:center;transition:top .4s;z-index:9;font-size:14px}
+.toast.show{top:calc(10px + env(safe-area-inset-top))}.toast b{display:block}.toast svg{width:40px;height:40px;flex:none}
+</style>
+<header class="top"><h1>Forge — metal fabrication, one lesson a day</h1><p>On your phone, open this page and choose “Add to Home Screen” to install it.</p></header>
+<div class="phone" id="ph">
+  <div class="toast" id="toast" role="status"></div>
+  <div class="hud" id="hud"></div>
+  <main id="scr"></main>
+  <nav class="nav" id="nav"></nav>
+</div>
+<style>
+.unit{margin:14px 14px 6px;border-radius:16px;padding:14px 16px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.unit small{display:block;opacity:.9;font-size:13px}.unit b{font-size:19px;font-weight:900;line-height:1.15}
+.sect{margin:22px 14px 0;text-align:center;color:var(--mut);font-size:14px;font-weight:900;display:flex;align-items:center;gap:10px}.sect::before,.sect::after{content:'';flex:1;height:2px;background:var(--line)}
+.path{display:flex;flex-direction:column;align-items:center;gap:32px;padding:52px 0 34px;position:relative}
+.node{width:72px;height:66px;border-radius:50%;display:grid;place-items:center;position:relative}
+.node svg{width:32px;height:32px}.node.cur{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translate(var(--x),-5px)}}
+.tip{position:absolute;bottom:78px;left:50%;transform:translateX(-50%);background:var(--app);border:2px solid var(--line);color:var(--or);font-weight:900;padding:5px 12px;border-radius:10px;white-space:nowrap;font-size:14px}
+.ntag{position:absolute;top:70px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:var(--mut)}
+.mascot{position:absolute;width:80px}
+.card{margin:14px;border:2px solid var(--line);border-radius:16px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:18px;font-weight:900;display:flex;gap:8px;align-items:center}.card h3 svg{width:24px;height:24px}
+.card p{margin:4px 0 10px}
+.mut{color:var(--mut);font-weight:700;font-size:14px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:2px solid var(--line)}.row:last-child{border:0}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;color:var(--mut)}
+.wk i{display:grid;place-items:center;height:34px;border-radius:50%;background:var(--line);font-style:normal;color:#fff}.wk i.on{background:var(--or)}.wk i.fz{background:#6aa8ec}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:120px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;color:var(--mut)}
+.bars i{display:block;width:100%;background:var(--or);border-radius:6px 6px 0 0;min-height:3px}
+.meter{height:12px;border-radius:7px;background:var(--line);overflow:hidden;margin:4px 0 10px}.meter i{display:block;height:100%}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpis div{border:2px solid var(--line);border-radius:14px;padding:10px 12px}.kpis b{display:block;font-size:24px;font-weight:900}
+input,textarea,select{font:inherit;font-size:16px;font-weight:700;width:100%;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--app);color:var(--ink);margin-bottom:10px}
+textarea{min-height:80px;resize:vertical}
+label{font-size:14px;color:var(--mut)}
+.stack2{display:grid;gap:10px}
+.thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;background:var(--line)}
+</style>
+<style>
+.les{display:flex;flex-direction:column;height:100%}
+.lbar{display:flex;align-items:center;gap:12px;padding:16px}
+.lbar button{display:grid;place-items:center;min-width:36px;min-height:36px}
+.prog{flex:1;height:16px;border-radius:9px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--ok);border-radius:9px;transition:width .3s}
+.lbody{flex:1;padding:4px 18px;overflow-y:auto}
+.lbody h2{font-size:22px;line-height:1.2;font-weight:900;margin:6px 0 16px}
+.kind{color:var(--bl);font-size:13px;font-weight:900;margin-top:4px}
+.qimg{width:100%;max-height:240px;object-fit:contain;border-radius:14px;background:var(--line);margin-bottom:14px}
+.opt{display:block;width:100%;text-align:left;padding:14px 16px;margin-bottom:10px;border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;font-weight:800}
+.opt.sel{border-color:var(--bl);background:light-dark(#e6f0fb,#1b2b3d);color:var(--bl)}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.no{border-color:var(--bad);background:var(--badbg)}.opt[disabled]{opacity:.45}.opt.ok[disabled],.opt.no[disabled]{opacity:1}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mgrid .opt{text-align:center;margin:0;min-height:58px;font-size:15px}
+.sent{font-size:20px;line-height:1.8;margin-bottom:18px}.blank{display:inline-block;min-width:110px;border-bottom:3px solid var(--line);text-align:center;color:var(--bl)}
+.bank{display:flex;flex-wrap:wrap;gap:8px}.bank .opt{width:auto;margin:0}
+.reveal{border:2px dashed var(--line);border-radius:14px;padding:16px;font-size:18px}
+.foot{padding:14px 18px 20px;border-top:2px solid var(--line)}
+.foot.good{background:var(--okbg);border-color:transparent}.foot.bad{background:var(--badbg);border-color:transparent}
+.foot h4{margin:0 0 4px;font-size:20px;font-weight:900}.foot.good h4{color:var(--ok)}.foot.bad h4{color:var(--bad)}
+.foot p{margin:0 0 12px;font-size:14px}
+.foot.good .btn{background:var(--ok);box-shadow:0 4px 0 var(--ok2)}.foot.bad .btn{background:var(--bad);box-shadow:0 4px 0 var(--bad2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.flagbox{margin:0 18px 10px;border:2px solid var(--ye);border-radius:14px;padding:10px 12px}
+.done{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:100%;padding:24px}
+.done h2{font-size:28px;font-weight:900;margin:12px 0;color:var(--ye2)}
+.stats{display:flex;gap:10px;width:100%;margin:10px 0 26px}.stats div{flex:1;border:2px solid var(--ye);border-radius:14px;overflow:hidden}
+.stats small{display:block;background:var(--ye);color:#5a3d00;font-weight:900;padding:4px}.stats b{display:block;padding:10px;font-size:20px}
+.big{font-size:84px;font-weight:900;color:var(--or);line-height:1}
+.pop{animation:pop .6s}@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.15)}}
+</style>
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
