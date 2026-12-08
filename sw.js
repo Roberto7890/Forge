@@ -1,5 +1,5 @@
 /* Forge service worker: works offline and shows the daily reminder. */
-const CACHE='forge-v3.0.0'; // change this when you update files so phones fetch the new version
+const CACHE='forge-v3.0.1'; // change this when you update files so phones fetch the new version
 const SHELL=['./','index.html','app.js','content.js','units/01-materials.js','units/02-shapes.js','units/03-drawings.js','units/04-cutting.js','units/05-welding.js','units/06-finishing.js','units/07-quality.js','units/08-estimating.js','units/09-contracts.js','units/10-projects.js','units/11-finance.js','units/12-leading.js','units/13-safety.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;
   const u=new URL(r.url);
   if(u.origin===location.origin){
-    e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));return res}).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||caches.match('index.html'))));
+    e.respondWith(fetch(r,{cache:'no-cache'}).then(res=>{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));return res}).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||caches.match('index.html'))));
   }else if(/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)){
     e.respondWith(caches.match(r).then(m=>m||fetch(r).then(res=>{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));return res})));
   }
