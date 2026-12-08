@@ -27,6 +27,10 @@ const INT=[0,1,3,7,30,90]; // review interval in days for SRS box 1..5
 const DEF=()=>({xp:0,gems:300,hearts:5,hTime:0,streak:0,best:0,last:'',days:[],fz:[],freezes:0,done:{},srs:{},cp:{},flags:{},custom:[],xpLog:{},sub:''});
 let S=DEF();
 try{const v=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('forge-proto-v1'));if(v)S={...S,...v}}catch(e){}
+/* Course v3 (expanded units, tracked by unit name): older lesson progress no longer matches, so it is reset once.
+   XP, streak, gems, freezes and your own cards are kept. */
+let courseReset=false;
+if(S.cv!==3){courseReset=Object.keys(S.done||{}).length>0;S.done={};S.cp={};S.flags={};S.srs=Object.fromEntries(Object.entries(S.srs||{}).filter(([k])=>k.startsWith('c.')));S.cv=3;}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -43,11 +47,11 @@ function save(){
 function idbPut(v){try{const r=indexedDB.open('forge',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const tx=r.result.transaction('kv','readwrite');tx.objectStore('kv').put(v,'state')}}catch(e){}}
 
 /* ---------- questions ---------- */
-const lessonQs=(u,l)=>COURSE[u].L[l].Q.map((q,i)=>({...q,id:`${u}.${l}.${i}`}));
+const lessonQs=(u,l)=>COURSE[u].L[l].Q.map((q,i)=>({...q,id:`${COURSE[u].id}.${l}.${i}`}));
 const unitQs=u=>COURSE[u].L.flatMap((_,l)=>lessonQs(u,l));
 function getQ(id){
   if(id.startsWith('c.')){const c=S.custom.find(c=>'c.'+c.id===id);return c?customQ(c):null}
-  const [u,l,i]=id.split('.').map(Number);const q=COURSE[u]?.L[l]?.Q[i];return q?{...q,id}:null;
+  const [uid,l,i]=id.split('.');const q=COURSE.find(U=>U.id===uid)?.L[+l]?.Q[+i];return q?{...q,id}:null;
 }
 function customQ(c){
   const w=(c.w||[]).filter(Boolean);
@@ -90,11 +94,11 @@ function practised(xp,gems){
 }
 
 /* ---------- path ---------- */
-const lid=(u,l)=>u+'.'+l;
+const lid=(u,l)=>COURSE[u].id+'.'+l;
 const lessonList=COURSE.flatMap((U,u)=>U.L.map((_,l)=>lid(u,l)));
 const unlocked=id=>{const i=lessonList.indexOf(id);return i===0||!!S.done[lessonList[i-1]]};
 const unitDone=u=>COURSE[u].L.every((_,l)=>S.done[lid(u,l)]);
-const cpDue=u=>{const c=S.cp[u];return !c||diffD(c.last,today())>=30};
+const cpDue=u=>{const c=S.cp[COURSE[u].id];return !c||diffD(c.last,today())>=30};
 
 let swFail=false,tab='learn',X=null,scrolled=false,flagOpen=false,addOpen=false,draftImg='';
 
@@ -109,15 +113,15 @@ function toast(html,ms){const t=$('toast');t.innerHTML=html;t.classList.add('sho
 function learn(){
   const offs=[0,48,66,48,0,-48,-66,-48];let cur=lessonList.find(id=>!S.done[id]&&unlocked(id)),h='',k=0;
   COURSE.forEach((U,u)=>{
-    if(u===0)h+='<div class="sect">Technical</div>';
-    if(U.biz&&!COURSE[u-1].biz)h+='<div class="sect">Running the business</div>';
+    const sec=U.sec||(U.biz?'Running the business':'Technical'),prev=u&&(COURSE[u-1].sec||(COURSE[u-1].biz?'Running the business':'Technical'));
+    if(sec!==prev)h+=`<div class="sect">${esc(sec)}</div>`;
     h+=`<div class="unit" style="background:${U.c};box-shadow:0 4px 0 ${U.s}"><div><small>Unit ${u+1}</small><b>${esc(U.t)}</b><small>${esc(U.d)}</small></div></div><div class="path">`;
     U.L.forEach((Ls,l)=>{
       const id=lid(u,l),done=S.done[id],open=unlocked(id),isCur=id===cur,x=offs[k++%8];
       const col=done?'var(--ye)':open?U.c:'var(--line)',sh=done?'var(--ye2)':open?U.s:'var(--sh)';
       h+=`<button class="node ${isCur?'cur':''}" style="--x:${x}px;transform:translateX(${x}px);background:${col};box-shadow:0 7px 0 ${sh};color:var(--mut)" data-les="${id}" aria-label="${esc(Ls.t)}">${isCur?'<span class="tip">START · 3 min</span>':''}${done?I.check:open?I.star:I.lock}<span class="ntag">${esc(Ls.t)}</span></button>`;
     });
-    const ud=unitDone(u),c=S.cp[u],x=offs[k++%8],due=ud&&cpDue(u);
+    const ud=unitDone(u),c=S.cp[U.id],x=offs[k++%8],due=ud&&cpDue(u);
     const col=!ud?'var(--line)':c&&c.best>=80&&!due?'var(--ye)':'var(--or)',sh=!ud?'var(--sh)':c&&c.best>=80&&!due?'var(--ye2)':'var(--or2)';
     h+=`<button class="node ${ud&&due&&!cur?'cur':''}" style="--x:${x}px;transform:translateX(${x}px);background:${col};box-shadow:0 7px 0 ${sh};color:var(--mut)" data-cp="${u}" aria-label="Checkpoint">${ud?I.trophy:I.lock}<span class="ntag">${!ud?'Checkpoint':c?(due?'Monthly retest due':`Best ${c.best}% · retest ${fmtD(addD(c.last,30))}`):'Checkpoint test'}</span></button>`;
     h+=`<div class="mascot" style="${u%2?'left':'right'}:18px;top:70px">${RIVET}</div></div>`;
@@ -146,7 +150,7 @@ function progress(){
   const doneN=lessonList.filter(id=>S.done[id]).length,tot=lessonList.length;
   const part=b=>{const ls=COURSE.flatMap((U,u)=>U.biz==b?U.L.map((_,l)=>lid(u,l)):[]);return [ls.filter(id=>S.done[id]).length,ls.length]};
   const [td,tt]=part(undefined),[bd,bt]=part(1);
-  const cps=COURSE.map((U,u)=>{const c=S.cp[u];return `<div class="row"><span style="flex:1">${esc(U.t)}</span>${c?`<b style="color:${c.best>=80?'var(--ok)':'var(--bad)'}">${c.scores.at(-1).s}%</b><span class="mut">${fmtD(c.last)}${cpDue(u)?' · retest due':''}</span>`:'<span class="mut">Not taken</span>'}</div>`}).join('');
+  const cps=COURSE.map((U,u)=>{const c=S.cp[U.id];return `<div class="row"><span style="flex:1">${esc(U.t)}</span>${c?`<b style="color:${c.best>=80?'var(--ok)':'var(--bad)'}">${c.scores.at(-1).s}%</b><span class="mut">${fmtD(c.last)}${cpDue(u)?' · retest due':''}</span>`:'<span class="mut">Not taken</span>'}</div>`}).join('');
   return `<div class="card"><h3>${I.chart}This week</h3><div class="bars">${wk.map(d=>`<div><span>${S.xpLog[d]||''}</span><i style="height:${(S.xpLog[d]||0)/mx*90}%"></i>${'SMTWTFS'[new Date(...d.split('-').map((v,i)=>i==1?v-1:+v)).getDay()]}</div>`).join('')}</div><p class="mut">XP per day</p></div>
   <div class="card kpis"><div><span class="mut">Streak</span><b>${S.streak} d</b></div><div><span class="mut">Best streak</span><b>${S.best} d</b></div><div><span class="mut">Total XP</span><b>${S.xp}</b></div><div><span class="mut">Mastered</span><b>${mastered()}</b></div></div>
   <div class="card"><h3>Course</h3><p class="mut">${doneN} of ${tot} lessons</p>
@@ -235,7 +239,7 @@ function finish(){
   let xp=10,gems=5,title='Lesson complete!',extra='';
   if(X.mode=='lesson'){S.done[X.lid]=1;if(acc==100){xp+=5;gems+=5}}
   if(X.mode=='review'){if(S.hearts<5)S.hearts++;title='Review complete!';extra='<p class="mut">+1 heart</p>'}
-  if(X.mode=='cp'){const u=X.unit,c=S.cp[u]||{best:0,scores:[]};c.scores.push({d:today(),s:acc});c.best=Math.max(c.best,acc);c.last=today();S.cp[u]=c;xp=30;gems=acc>=80?30:10;
+  if(X.mode=='cp'){const u=COURSE[X.unit].id,c=S.cp[u]||{best:0,scores:[]};c.scores.push({d:today(),s:acc});c.best=Math.max(c.best,acc);c.last=today();S.cp[u]=c;xp=30;gems=acc>=80?30:10;
     title=acc>=80?'Checkpoint passed!':'Checkpoint done';extra=`<p class="mut">${acc>=80?'Next retest in 30 days.':'Below 80% — review the unit and retake it any time.'}</p>`}
   const up=practised(xp,gems);
   X.end=`<div class="done"><div style="width:130px" class="pop">${RIVET}</div><h2>${title}</h2>${extra}<div class="stats"><div><small>XP</small><b>${xp}</b></div><div><small>${X.mode=='cp'?'Score':'Accuracy'}</small><b>${acc}%</b></div><div><small>Time</small><b>${Math.floor(sec/60)}:${pad(sec%60)}</b></div></div><p class="mut">+${gems} gems</p><button class="btn" data-act="${up?'streak':'quit'}">Continue</button></div>`;
@@ -272,7 +276,7 @@ ph.addEventListener('click',async e=>{
   if(b.dataset.tab){tab=b.dataset.tab;addOpen=false;$('scr').scrollTop=0;return render()}
   if(b.dataset.les){const id=b.dataset.les;if(!unlocked(id))return toast(`<div style="width:40px">${RIVET}</div><div><b>Locked</b>Finish the lesson before this one to unlock it.</div>`);
     if(S.hearts<=0)return toast('<div><b>No hearts left</b>Do a review in Practice to earn one.</div>');
-    const [u,l]=id.split('.').map(Number);return begin('lesson',lessonQs(u,l),{lid:id})}
+    const [uid,l]=id.split('.'),u=COURSE.findIndex(U=>U.id===uid);return begin('lesson',lessonQs(u,+l),{lid:id})}
   if(b.dataset.cp){const u=+b.dataset.cp;if(!unitDone(u))return toast('<div><b>Checkpoint locked</b>Finish the unit’s lessons first.</div>');return begin('cp',shuffle(unitQs(u)).slice(0,12),{unit:u})}
   if(b.dataset.del){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Sure?';return}S.custom=S.custom.filter(c=>c.id!==b.dataset.del);delete S.srs['c.'+b.dataset.del];save();return render()}
   if(X&&b.dataset.opt!=null&&!X.st){X.sel=+b.dataset.opt;return render()}
@@ -312,6 +316,7 @@ ph.addEventListener('submit',e=>{if(e.target.id!=='addf')return;e.preventDefault
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!X){checkDay();render()}});
 
 checkDay();render();
+if(courseReset)setTimeout(()=>toast(`<div style="width:40px">${RIVET}</div><div><b>New, bigger course!</b>Every unit now has 5 levels. Your XP, streak and gems are kept.</div>`,6000),900);
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{swFail=true;if(tab=='me'&&!X)render()});else swFail=true}catch(e){swFail=true}
 try{navigator.storage?.persist?.()}catch(e){}
 }
