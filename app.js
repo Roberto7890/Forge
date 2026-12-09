@@ -22,7 +22,7 @@ x:'<svg viewBox="0 0 24 24" width="26" height="26"><path stroke="#8a9096" stroke
 const RIVET='<svg viewBox="0 0 100 110" width="100%"><ellipse cx="50" cy="104" rx="30" ry="5" fill="#0002"/><path d="M14 58a36 36 0 0 1 72 0v14a14 14 0 0 1-14 14H28a14 14 0 0 1-14-14z" fill="#2f74c0"/><path d="M14 58a36 36 0 0 1 72 0" fill="none" stroke="#6aa8ec" stroke-width="4"/><path d="M10 44a40 26 0 0 1 80 0z" fill="#ffc21a"/><rect x="6" y="40" width="88" height="8" rx="4" fill="#d99a00"/><rect x="46" y="20" width="8" height="22" rx="3" fill="#d99a00"/><circle cx="37" cy="64" r="9" fill="#fff"/><circle cx="63" cy="64" r="9" fill="#fff"/><circle cx="39" cy="65" r="4.5" fill="#1b2230"/><circle cx="65" cy="65" r="4.5" fill="#1b2230"/><path d="M40 78q10 7 20 0" stroke="#1b2230" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M28 92v10M72 92v10" stroke="#1f5590" stroke-width="7" stroke-linecap="round"/></svg>';
 
 /* ---------- state ---------- */
-const KEY='forge-v2',HEART_MS=4*3600e3,FREEZE_COST=200,REFILL_COST=350,MAX_FREEZE=2;
+const KEY='forge-v2',HEART_MS=3600e3,FREEZE_COST=200,REFILL_COST=100,MAX_FREEZE=2;
 const INT=[0,1,3,7,30,90]; // review interval in days for SRS box 1..5
 const DEF=()=>({xp:0,gems:300,hearts:5,hTime:0,streak:0,best:0,last:'',days:[],fz:[],freezes:0,done:{},srs:{},cp:{},flags:{},custom:[],xpLog:{},sub:''});
 let S=DEF();
@@ -71,6 +71,13 @@ function srsAns(id,ok){
 const dueIds=()=>{const t=today();return [
   ...S.custom.filter(c=>!S.srs['c.'+c.id]).map(c=>'c.'+c.id),
   ...Object.entries(S.srs).filter(([id,r])=>r.d<=t&&getQ(id)).sort((a,b)=>a[1].d<b[1].d?-1:1).map(([id])=>id)]};
+/* Practice set: questions due for review first, then questions from finished lessons, then the current lesson. */
+const practiceIds=()=>{const ids=dueIds().slice(0,8),seen=new Set(ids);if(ids.length>=5)return ids;
+  const fromLesson=lid=>{const [uid,l]=lid.split('.'),u=COURSE.findIndex(U=>U.id===uid);return u<0||!COURSE[u].L[+l]?[]:lessonQs(u,+l).map(q=>q.id)};
+  let pool=shuffle(Object.keys(S.done).flatMap(fromLesson));
+  if(!pool.length){const cur=lessonList.find(id=>!S.done[id]&&unlocked(id));if(cur)pool=shuffle(fromLesson(cur))}
+  for(const id of pool){if(ids.length>=5)break;if(!seen.has(id)){ids.push(id);seen.add(id)}}return ids};
+const heartInfo=()=>S.hearts>=5?'Hearts are full.':`Next free heart in ${Math.max(1,Math.ceil((HEART_MS-(Date.now()-S.hTime))/60000))} min, and all 5 come back each morning.`;
 const mastered=()=>Object.values(S.srs).filter(r=>r.b>=4).length;
 
 /* ---------- streak, hearts ---------- */
@@ -82,6 +89,8 @@ function checkDay(){
       setTimeout(()=>toast(`<div style="width:40px">${I.ice}</div><div><b>Streak freeze used</b>Your ${S.streak}-day streak is safe. ${S.freezes} freeze${S.freezes==1?'':'s'} left.</div>`,5000),600)}
     else if(S.streak){S.streak=0;setTimeout(()=>toast(`<div style="width:40px">${RIVET}</div><div><b>Streak reset</b>Start a new one today — one lesson does it.</div>`,5000),600)}
   }
+  if(S.hDay!==t){if(S.hearts<5){S.hearts=5;S.hTime=0}S.hDay=t} // all hearts back each new day
+  if(S.hearts<5&&!S.hTime)S.hTime=Date.now();
   if(S.hearts<5&&S.hTime){const n=Math.floor((Date.now()-S.hTime)/HEART_MS);if(n>0){S.hearts=Math.min(5,S.hearts+n);S.hTime=S.hearts>=5?0:S.hTime+n*HEART_MS}}
   save();
 }
@@ -131,9 +140,9 @@ function learn(){
 function practice(){
   const due=dueIds();
   const mine=S.custom.map(c=>`<div class="row">${c.img?`<img class="thumb" src="${c.img}" alt="">`:`<span class="thumb" style="display:grid;place-items:center">${I.cam}</span>`}<span style="flex:1">${esc(c.q)}<br><span class="mut">${esc(c.a)}</span></span><button class="mut" data-del="${esc(c.id)}" aria-label="Delete">Delete</button></div>`).join('');
-  return `<div class="card"><h3>${I.gym}Review</h3><p class="mut">Questions come back after 1, 3, 7 and 30 days — sooner if you miss them. Reviewing also refills a heart and counts for your streak.</p>
+  return `<div class="card"><h3>${I.gym}Review</h3><p class="mut">Questions come back after 1, 3, 7 and 30 days — sooner if you miss them. Practising earns 2 hearts and counts for your streak.</p>
   <p><b>${due.length}</b> due today · <b>${mastered()}</b> mastered</p>
-  <button class="btn" data-act="review" ${due.length?'':'disabled'}>${due.length?`Start review (${Math.min(due.length,10)})`:'Nothing due — great work'}</button></div>
+  <button class="btn" data-act="review">${due.length?`Start review (${Math.min(due.length,8)})`:'Practise (5 questions)'}</button><p class="mut" style="margin:10px 0 0">${I.heart.replace('<svg','<svg width="16" style="vertical-align:-3px"')} ${S.hearts}/5 · ${heartInfo()}</p></div>
   <div class="card"><h3>${I.cam}From my shop</h3><p class="mut">Make your own cards from real drawings, parts and jobs: snap a photo, ask a question, give the answer. They join your reviews.</p>
   ${addOpen?`<form id="addf" class="stack2">
    <label>Photo (optional)<input type="file" id="fimg" accept="image/*"></label>${draftImg?`<img class="qimg" src="${draftImg}" alt="">`:''}
@@ -166,7 +175,7 @@ function me(){
   <div class="card"><h3>${I.flame}${S.streak} day streak</h3><div class="wk">${wk}</div></div>
   <div class="card"><h3>${I.gem}Shop</h3>
    <div class="row"><span style="width:32px">${I.ice}</span><span style="flex:1">Streak freeze<br><span class="mut">Covers one missed day automatically. You have ${S.freezes}/${MAX_FREEZE}.</span></span><button class="btn blue" style="width:auto;padding:0 14px" data-act="buyfz" ${S.freezes>=MAX_FREEZE?'disabled':''}>${FREEZE_COST}</button></div>
-   <div class="row"><span style="width:32px">${I.heart}</span><span style="flex:1">Refill hearts<br><span class="mut">Or wait: 1 heart every 4 hours.</span></span><button class="btn blue" style="width:auto;padding:0 14px" data-act="buyhearts" ${S.hearts>=5?'disabled':''}>${REFILL_COST}</button></div></div>
+   <div class="row"><span style="width:32px">${I.heart}</span><span style="flex:1">Refill hearts<br><span class="mut">Or practise to earn 2, wait 1 hour per heart, or get all 5 back each morning.</span></span><button class="btn blue" style="width:auto;padding:0 14px" data-act="buyhearts" ${S.hearts>=5?'disabled':''}>${REFILL_COST}</button></div></div>
   <div class="card"><h3>${I.bell}Daily reminder</h3>${reminderCard()}</div>
   <div class="card"><h3>${I.flag}Expert review</h3><p class="mut">Flag any question that looks wrong or doesn’t match how your shop works, then send the list to a senior estimator or your welding supervisor.</p>
    <p><b>${flagged}</b> flagged</p><div class="two"><button class="btn ghost" data-act="copyflags" ${flagged?'':'disabled'}>Copy flags</button><button class="btn ghost" data-act="copycourse">Copy course</button></div></div>
@@ -230,7 +239,7 @@ function grade(ok){
 }
 function next(){
   X.i++;X.sel=null;X.st=null;X.mm=null;X.rev=false;flagOpen=false;$('scr').scrollTop=0;
-  if(X.mode=='lesson'&&S.hearts<=0){X.end=`<div class="done"><div style="width:110px">${RIVET}</div><h2 style="color:var(--bad)">Out of hearts</h2><p class="mut">Do a review to earn a heart, wait for one to refill (every 4 hours), or spend ${REFILL_COST} gems.</p><button class="btn" data-act="gemfill" style="margin:16px 0 12px">Refill · ${REFILL_COST} gems</button><button class="btn blue" data-act="quit">Back to path</button></div>`;return render()}
+  if(X.mode=='lesson'&&S.hearts<=0){X.end=`<div class="done"><div style="width:110px">${RIVET}</div><h2 style="color:var(--bad)">Out of hearts</h2><p class="mut">Practise 5 quick questions to earn 2 hearts, use gems (you have ${S.gems}), or wait: ${heartInfo()}</p><button class="btn" data-act="review" style="margin:16px 0 12px">Practise to earn hearts</button><button class="btn blue" data-act="gemfill" style="margin-bottom:12px" ${S.gems<REFILL_COST?'disabled':''}>Refill all · ${REFILL_COST} gems</button><button class="btn ghost" data-act="quit">Back to path</button></div>`;return render()}
   if(X.i>=X.qs.length)return finish();
   render();
 }
@@ -238,7 +247,7 @@ function finish(){
   const acc=Math.round(X.ok/Math.max(1,X.tries)*100),sec=Math.round((Date.now()-X.t0)/1000);
   let xp=10,gems=5,title='Lesson complete!',extra='';
   if(X.mode=='lesson'){S.done[X.lid]=1;if(acc==100){xp+=5;gems+=5}}
-  if(X.mode=='review'){if(S.hearts<5)S.hearts++;title='Review complete!';extra='<p class="mut">+1 heart</p>'}
+  if(X.mode=='review'){const before=S.hearts;S.hearts=Math.min(5,S.hearts+2);if(S.hearts>=5)S.hTime=0;title='Practice complete!';extra=`<p class="mut">${S.hearts>before?`+${S.hearts-before} heart${S.hearts-before>1?'s':''}`:'Hearts already full'}</p>`}
   if(X.mode=='cp'){const u=COURSE[X.unit].id,c=S.cp[u]||{best:0,scores:[]};c.scores.push({d:today(),s:acc});c.best=Math.max(c.best,acc);c.last=today();S.cp[u]=c;xp=30;gems=acc>=80?30:10;
     title=acc>=80?'Checkpoint passed!':'Checkpoint done';extra=`<p class="mut">${acc>=80?'Next retest in 30 days.':'Below 80% — review the unit and retake it any time.'}</p>`}
   const up=practised(xp,gems);
@@ -275,7 +284,7 @@ ph.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tab){tab=b.dataset.tab;addOpen=false;$('scr').scrollTop=0;return render()}
   if(b.dataset.les){const id=b.dataset.les;if(!unlocked(id))return toast(`<div style="width:40px">${RIVET}</div><div><b>Locked</b>Finish the lesson before this one to unlock it.</div>`);
-    if(S.hearts<=0)return toast('<div><b>No hearts left</b>Do a review in Practice to earn one.</div>');
+    if(S.hearts<=0)return toast(`<div><b>No hearts left</b>Practise in the Practice tab to earn 2. ${heartInfo()}</div>`,5000);
     const [uid,l]=id.split('.'),u=COURSE.findIndex(U=>U.id===uid);return begin('lesson',lessonQs(u,+l),{lid:id})}
   if(b.dataset.cp){const u=+b.dataset.cp;if(!unitDone(u))return toast('<div><b>Checkpoint locked</b>Finish the unit’s lessons first.</div>');return begin('cp',shuffle(unitQs(u)).slice(0,12),{unit:u})}
   if(b.dataset.del){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Sure?';return}S.custom=S.custom.filter(c=>c.id!==b.dataset.del);delete S.srs['c.'+b.dataset.del];save();return render()}
@@ -294,7 +303,7 @@ ph.addEventListener('click',async e=>{
    flag(){flagOpen=!flagOpen;render()},flagx(){flagOpen=false;render()},
    flagsave(){const q=X.qs[X.i];S.flags[q.id]={note:$('fnote').value.trim(),d:today()};flagOpen=false;save();render();toast('<div><b>Flagged for review</b>Find it in Profile → Expert review.</div>')},
    gemfill(){if(S.gems<REFILL_COST)return toast('<div><b>Not enough gems</b></div>');S.gems-=REFILL_COST;S.hearts=5;S.hTime=0;save();X.end=null;X.i--;next()},
-   review(){const ids=dueIds().slice(0,10);begin('review',ids.map(getQ).filter(Boolean))},
+   review(){const ids=practiceIds();if(!ids.length)return toast('<div><b>Nothing to practise yet</b></div>');begin('review',ids.map(getQ).filter(Boolean))},
    addopen(){addOpen=true;draftImg='';render()},addcancel(){addOpen=false;draftImg='';render()},
    buyfz(){if(S.gems<FREEZE_COST)return toast('<div><b>Not enough gems</b>Earn them with lessons and checkpoints.</div>');S.gems-=FREEZE_COST;S.freezes++;save();render();toast(`<div style="width:40px">${I.ice}</div><div><b>Streak freeze ready</b>It’s used automatically if you miss a day.</div>`)},
    buyhearts(){if(S.gems<REFILL_COST)return toast('<div><b>Not enough gems</b></div>');S.gems-=REFILL_COST;S.hearts=5;S.hTime=0;save();render()},
