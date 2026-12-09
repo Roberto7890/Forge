@@ -48,7 +48,9 @@ function idbPut(v){try{const r=indexedDB.open('forge',1);r.onupgradeneeded=()=>r
 
 /* ---------- questions ---------- */
 const lessonQs=(u,l)=>COURSE[u].L[l].Q.map((q,i)=>({...q,id:`${COURSE[u].id}.${l}.${i}`}));
-const unitQs=u=>COURSE[u].L.flatMap((_,l)=>lessonQs(u,l));
+const quiz=qs=>qs.filter(q=>q.k!=='learn'); // teaching cards are never tested
+const unitQs=u=>quiz(COURSE[u].L.flatMap((_,l)=>lessonQs(u,l)));
+const picHTML=(name,hl,lbl)=>{if(typeof PICS==='undefined'||!PICS[name])return '';let s=PICS[name];for(const p of String(hl||'').split(',').filter(Boolean))s=s.split(`data-p="${p}"`).join(`data-p="${p}" class="hl"`);return `<div class="pic${lbl?'':' nolbl'}">${s}</div>`};
 function getQ(id){
   if(id.startsWith('c.')){const c=S.custom.find(c=>'c.'+c.id===id);return c?customQ(c):null}
   const [uid,l,i]=id.split('.');const q=COURSE.find(U=>U.id===uid)?.L[+l]?.Q[+i];return q?{...q,id}:null;
@@ -73,7 +75,7 @@ const dueIds=()=>{const t=today();return [
   ...Object.entries(S.srs).filter(([id,r])=>r.d<=t&&getQ(id)).sort((a,b)=>a[1].d<b[1].d?-1:1).map(([id])=>id)]};
 /* Practice set: questions due for review first, then questions from finished lessons, then the current lesson. */
 const practiceIds=()=>{const ids=dueIds().slice(0,8),seen=new Set(ids);if(ids.length>=5)return ids;
-  const fromLesson=lid=>{const [uid,l]=lid.split('.'),u=COURSE.findIndex(U=>U.id===uid);return u<0||!COURSE[u].L[+l]?[]:lessonQs(u,+l).map(q=>q.id)};
+  const fromLesson=lid=>{const [uid,l]=lid.split('.'),u=COURSE.findIndex(U=>U.id===uid);return u<0||!COURSE[u].L[+l]?[]:quiz(lessonQs(u,+l)).map(q=>q.id)};
   let pool=shuffle(Object.keys(S.done).flatMap(fromLesson));
   if(!pool.length){const cur=lessonList.find(id=>!S.done[id]&&unlocked(id));if(cur)pool=shuffle(fromLesson(cur))}
   for(const id of pool){if(ids.length>=5)break;if(!seen.has(id)){ids.push(id);seen.add(id)}}return ids};
@@ -208,8 +210,9 @@ function begin(mode,qs,meta){X={mode,qs:qs.map(prep),i:0,sel:null,st:null,ok:0,t
 function session(){
   if(X.end)return X.end;
   const q=X.qs[X.i],pct=X.i/X.qs.length*100;
-  const kind={mc:'Select the correct answer',tf:'True or false?',match:'Tap the matching pairs',bank:'Complete the sentence',card:'From my shop'}[q.k];
+  const kind={mc:'Select the correct answer',tf:'True or false?',match:'Tap the matching pairs',bank:'Complete the sentence',card:'From my shop',learn:'New idea'}[q.k];
   let body='';
+  if(q.k=='learn')body=`${picHTML(q.pic,q.hl,1)}<h2>${esc(q.t)}</h2><p class="teach">${esc(q.b)}</p>`;
   if(q.k=='mc'||q.k=='tf'){const o=q.k=='tf'?['True','False']:q.o;
     body=o.map((t,j)=>{let c=X.sel===j?'sel':'';if(X.st&&j===q.a)c='ok';else if(X.st=='bad'&&X.sel===j)c='no';return `<button class="opt ${c}" data-opt="${j}" ${X.st?'disabled':''}>${esc(t)}</button>`}).join('')}
   if(q.k=='match'){
@@ -222,6 +225,7 @@ function session(){
   const praise=['Nice weld!','Spot on!','Solid!','Great work!','Square and true!'][X.i%5];
   let foot;
   if(X.st)foot=`<div class="foot ${X.st}"><h4>${X.st=='good'?praise:'Not quite'}</h4>${X.st=='bad'&&ans?`<p><b>Answer: ${esc(ans)}</b></p>`:''}${q.e?`<p>${esc(q.e)}</p>`:''}<button class="btn" data-act="next">Continue</button></div>`;
+  else if(q.k=='learn')foot='<div class="foot"><button class="btn blue" data-act="gotit">Got it</button></div>';
   else if(q.k=='match')foot='<div class="foot"><p class="mut" style="text-align:center">Match all four pairs</p></div>';
   else if(q.k=='card')foot=`<div class="foot">${X.rev?'<div class="two"><button class="btn ghost" style="color:var(--bad)" data-act="knewno">Didn’t know</button><button class="btn" data-act="knewyes">Knew it</button></div>':'<button class="btn blue" data-act="reveal">Show answer</button>'}</div>`;
   else foot=`<div class="foot"><button class="btn" data-act="check" ${X.sel==null?'disabled':''}>Check</button></div>`;
@@ -229,7 +233,7 @@ function session(){
   const fb=flagOpen?`<div class="flagbox"><label for="fnote">What looks wrong? (sent to your reviewer)</label><textarea id="fnote">${esc(S.flags[q.id]?.note||'')}</textarea><div class="two"><button class="btn ghost" data-act="flagx">Cancel</button><button class="btn" data-act="flagsave" style="background:var(--ye2);box-shadow:0 4px 0 #8a6200">Save flag</button></div></div>`:'';
   const hearts=X.mode=='lesson'?`<span style="display:flex;gap:4px;color:var(--bad);font-weight:900">${I.heart.replace('<svg','<svg width="24"')}${S.hearts}</span>`:`<span class="mut">${X.mode=='cp'?'Test':'Review'}</span>`;
   return `<div class="les"><div class="lbar"><button data-act="quit" aria-label="Quit">${I.x}</button><div class="prog"><i style="width:${pct}%"></i></div>${flag}${hearts}</div>${fb}
-  <div class="lbody"><div class="kind">${kind}${S.flags[q.id]?' · flagged':''}</div>${q.img?`<img class="qimg" src="${q.img}" alt="">`:''}<h2>${esc(q.q)}</h2>${body}</div>${foot}</div>`;
+  <div class="lbody"><div class="kind">${kind}${S.flags[q.id]?' · flagged':''}</div>${q.k=='learn'?'':`${q.img?`<img class="qimg" src="${q.img}" alt="">`:''}${q.pic?picHTML(q.pic,q.hl,q.lbl):''}<h2>${esc(q.q)}</h2>`}${body}</div>${foot}</div>`;
 }
 function grade(ok){
   const q=X.qs[X.i];X.st=ok?'good':'bad';
@@ -273,9 +277,9 @@ async function copy(txt,what){
     const box=$('restorebox')||$('scr');const ta=document.createElement('textarea');ta.value=txt;ta.readOnly=true;box.prepend(ta);ta.select();toast('<div><b>Copy didn’t work here</b>Select the text box and copy it by hand.</div>')}
 }
 function courseText(){
-  return COURSE.map((U,u)=>`UNIT ${u+1} — ${U.t}\n`+U.L.map((Ls,l)=>`  Lesson: ${Ls.t}\n`+lessonQs(u,l).map(q=>`   [${q.id}] ${q.q}\n      Answer: ${q.k=='mc'?q.o[q.a]:q.k=='tf'?['True','False'][q.a]:q.k=='bank'?q.w[q.a]:q.p.map(p=>p.join(' = ')).join('; ')}${q.e?`\n      Why: ${q.e}`:''}`).join('\n')).join('\n')).join('\n\n');
+  return COURSE.map((U,u)=>`UNIT ${u+1} — ${U.t}\n`+U.L.map((Ls,l)=>`  Lesson: ${Ls.t}\n`+lessonQs(u,l).map(q=>q.k=='learn'?`   [${q.id}] TEACH: ${q.t}\n      ${q.b}`:`   [${q.id}] ${q.q}\n      Answer: ${q.k=='mc'?q.o[q.a]:q.k=='tf'?['True','False'][q.a]:q.k=='bank'?q.w[q.a]:q.p.map(p=>p.join(' = ')).join('; ')}${q.e?`\n      Why: ${q.e}`:''}`).join('\n')).join('\n')).join('\n\n');
 }
-function flagsText(){return Object.entries(S.flags).map(([id,f])=>{const q=getQ(id);return q?`[${id}] ${q.q}\n   Note (${f.d}): ${f.note||'—'}`:''}).filter(Boolean).join('\n\n')}
+function flagsText(){return Object.entries(S.flags).map(([id,f])=>{const q=getQ(id);return q?`[${id}] ${q.q||q.t}\n   Note (${f.d}): ${f.note||'—'}`:''}).filter(Boolean).join('\n\n')}
 function resizeImg(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const m=720,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};img.onerror=rej;img.src=u})}
 
 /* ---------- events ---------- */
@@ -297,7 +301,7 @@ ph.addEventListener('click',async e=>{
   const a=b.dataset.act;if(!a)return;
   ({
    check(){const q=X.qs[X.i];grade(X.sel===q.a)},
-   reveal(){X.rev=true;render()},knewyes(){grade(true)},knewno(){grade(false)},
+   reveal(){X.rev=true;render()},gotit(){next()},knewyes(){grade(true)},knewno(){grade(false)},
    next,streak:streakScreen,
    quit(){X=null;tab='learn';scrolled=false;render()},
    flag(){flagOpen=!flagOpen;render()},flagx(){flagOpen=false;render()},
